@@ -1,0 +1,64 @@
+# OEIS A078113 certified prefix through 10^9.
+# Columns:
+# index: OEIS sequence index a(index), starting at 1.
+# value: certified positive integer n.
+# source: oeis_snapshot for the 41 local OEIS b-file terms, production_certificate for the 14 newly certified terms.
+# certificate_step: two-cycle certificate step for newly certified terms; unknown for source terms.
+# max_bits: maximum observed GMP bit width for newly certified terms; unknown for source terms.
+index	value	source	certificate_step	max_bits
+1	2	oeis_snapshot	unknown	unknown
+2	6	oeis_snapshot	unknown	unknown
+3	7	oeis_snapshot	unknown	unknown
+4	15	oeis_snapshot	unknown	unknown
+5	17	oeis_snapshot	unknown	unknown
+6	33	oeis_snapshot	unknown	unknown
+7	37	oeis_snapshot	unknown	unknown
+8	69	oeis_snapshot	unknown	unknown
+9	77	oeis_snapshot	unknown	unknown
+10	141	oeis_snapshot	unknown	unknown
+11	157	oeis_snapshot	unknown	unknown
+12	285	oeis_snapshot	unknown	unknown
+13	317	oeis_snapshot	unknown	unknown
+14	573	oeis_snapshot	unknown	unknown
+15	637	oeis_snapshot	unknown	unknown
+16	1149	oeis_snapshot	unknown	unknown
+17	1277	oeis_snapshot	unknown	unknown
+18	2301	oeis_snapshot	unknown	unknown
+19	2557	oeis_snapshot	unknown	unknown
+20	4605	oeis_snapshot	unknown	unknown
+21	5117	oeis_snapshot	unknown	unknown
+22	9213	oeis_snapshot	unknown	unknown
+23	10237	oeis_snapshot	unknown	unknown
+24	18429	oeis_snapshot	unknown	unknown
+25	20477	oeis_snapshot	unknown	unknown
+26	36861	oeis_snapshot	unknown	unknown
+27	40957	oeis_snapshot	unknown	unknown
+28	73725	oeis_snapshot	unknown	unknown
+29	81917	oeis_snapshot	unknown	unknown
+30	147453	oeis_snapshot	unknown	unknown
+31	163837	oeis_snapshot	unknown	unknown
+32	294909	oeis_snapshot	unknown	unknown
+33	327677	oeis_snapshot	unknown	unknown
+34	589821	oeis_snapshot	unknown	unknown
+35	655357	oeis_snapshot	unknown	unknown
+36	1179645	oeis_snapshot	unknown	unknown
+37	1310717	oeis_snapshot	unknown	unknown
+38	2359293	oeis_snapshot	unknown	unknown
+39	2621437	oeis_snapshot	unknown	unknown
+40	4718589	oeis_snapshot	unknown	unknown
+41	5242877	oeis_snapshot	unknown	unknown
+42	9437181	production_certificate	47	72
+43	10485757	production_certificate	49	74
+44	18874365	production_certificate	49	75
+45	20971517	production_certificate	51	77
+46	37748733	production_certificate	51	78
+47	41943037	production_certificate	53	80
+48	75497469	production_certificate	53	81
+49	83886077	production_certificate	55	83
+50	150994941	production_certificate	55	84
+51	167772157	production_certificate	57	86
+52	301989885	production_certificate	57	87
+53	335544317	production_certificate	59	89
+54	603979773	production_certificate	59	90
+55	671088637	production_certificate	61	92
+

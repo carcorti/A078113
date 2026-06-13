@@ -1,0 +1,936 @@
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{geometry}
+\usepackage{hyperref}
+\usepackage{url}
+
+\geometry{margin=1in}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=black,
+  citecolor=blue,
+  urlcolor=blue,
+  pdftitle={Exact formula-free verification of OEIS A078113 to one billion},
+  pdfauthor={Carlo Corti}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\title{\mbox{Exact Formula-Free Verification of OEIS A078113 to \(10^9\)}}
+
+\author{Carlo Corti\\
+Independent researcher\\
+\texttt{carlo.corti@outlook.com}}
+
+\date{June 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+OEIS sequence A078113 consists of the positive integers \(n\) for which the
+infinite sum attached to the recurrence
+\[
+u_1=u_2=1,\qquad u_3=n,\qquad
+u_k=\frac{1}{2}\left|2u_{k-1}-u_{k-2}-u_{k-3}\right|
+\quad (k\geq 4)
+\]
+is an integer.  The local OEIS source snapshot used for this project lists 41
+terms, ending with \(a(41)=5242877\).  We report an exhaustive, exact,
+formula-free computational verification of the sequence for every integer
+\[
+1 \leq n \leq 10^9.
+\]
+The computation does not use the conjectural closed form or the conjectural
+linear recurrence recorded in the OEIS entry as a generator or acceptance
+criterion.  Instead, each candidate is evaluated from the defining recurrence
+using an integer-scaled dyadic representation.  Candidates are classified as
+\texttt{HIT}, \texttt{MISS}, or \texttt{UNRESOLVED}; a \texttt{HIT} is
+certified by an exact two-cycle tail certificate, while a \texttt{MISS} is
+certified either by the same two-cycle closure with non-integral total sum or
+by an exact tail-bound interval excluding all integers.
+
+The production run used a monolithic C17 segmented runner with a GMP backend
+and recorded per-segment TSV/JSON outputs, completed-segment manifests, and
+SHA-256 checksums.  No unresolved candidates occurred.  The run certifies 14
+new terms above the local OEIS b-file snapshot:
+\[
+\begin{gathered}
+9437181,\ 10485757,\ 18874365,\ 20971517,\ 37748733,\ 41943037,\\
+75497469,\ 83886077,\ 150994941,\ 167772157,\ 301989885,\ 335544317,\\
+603979773,\ 671088637.
+\end{gathered}
+\]
+Together with the 41 source terms, these give 55 certified terms through
+\(10^9\).  The next value predicted by the OEIS/Barker recurrence is
+\(1207959549\), which lies above the verified range.  The result is finite
+computational evidence for the OEIS conjectures, not a proof of their infinite
+validity; the Barker and McEachen conjectures remain open beyond the verified
+interval.
+\end{abstract}
+
+\noindent\textbf{2020 Mathematics Subject Classification.}
+Primary 11Y55; Secondary 11B37, 11B83.
+
+\noindent\textbf{Key words and phrases.}
+integer sequence, OEIS, recurrence, infinite series, exact computation,
+GMP, computational number theory, segmented search.
+
+\section{Introduction}
+
+OEIS sequence A078113~\cite{oeisA078113} is defined by an infinite-sum
+integrality condition.  For a positive integer \(n\), set
+\[
+u_1=1,\qquad u_2=1,\qquad u_3=n,
+\]
+and, for \(k\geq 4\),
+\[
+u_k=\frac{1}{2}\left|2u_{k-1}-u_{k-2}-u_{k-3}\right|.
+\]
+The integer \(n\) belongs to A078113 precisely when
+\[
+S(n)=\sum_{k\geq 1} u_k
+\]
+is an integer.  For example, the OEIS entry records that \(n=7\) gives
+\(S(7)=28\), hence \(7\) is a term.
+
+The local OEIS snapshot used here lists 41 terms:
+\[
+\begin{gathered}
+2,\ 6,\ 7,\ 15,\ 17,\ 33,\ 37,\ 69,\ 77,\ 141,\ 157,\ 285,\ 317,\ 573,\\
+637,\ 1149,\ 1277,\ 2301,\ 2557,\ 4605,\ 5117,\ 9213,\ 10237,\ 18429,\\
+20477,\ 36861,\ 40957,\ 73725,\ 81917,\ 147453,\ 163837,\ 294909,\\
+327677,\ 589821,\ 655357,\ 1179645,\ 1310717,\ 2359293,\ 2621437,\\
+4718589,\ 5242877.
+\end{gathered}
+\]
+The entry was created by Benoit Cloitre.  Colin Barker extended the entry to
+\(a(33)\) and recorded a conjectural closed form, an order-three recurrence,
+and a generating function.  Bill McEachen later extended the entry to
+\(a(41)\) and recorded a conjecture for the odd-indexed terms, cross-referenced
+with OEIS A154117~\cite{oeisA154117}.
+The OEIS entry also includes Barker's PARI program with the example call
+\(\texttt{A078113(1000000, 200)}\).  This is useful prior OEIS computational
+material, but it is a finite truncation program rather than the
+certificate-based exhaustive verification reported here.
+
+The central computational risk is that these OEIS formulas are conjectural.
+Generating candidates from them would be fast, but it would not test whether
+sporadic terms occur between the predicted values.  The computation reported
+here therefore uses only the defining recurrence and an exact certification
+criterion for the infinite tail.
+
+General background on recurrence sequences and computational number-theory
+methodology can be found in standard references such as
+\cite{everestRecurrenceSequences,cohenComputationalAlgebraicNT}.  The present
+paper, however, does not invoke a general structural theorem about the
+recurrence: its main claim is the finite certified computation described
+below.
+
+The main result is the following finite computational theorem.
+
+\begin{theorem}[Finite verification up to \(10^9\)]
+\label{thm:main}
+Subject to the recorded segment manifests, the correct execution of the
+validated GMP C17 runner described in this paper, and the empirical fact that
+every candidate in the verified range reached either a \texttt{HIT} or
+\texttt{MISS} certificate within \(K_{\max}=512\), every integer
+\[
+1\leq n\leq 10^9
+\]
+has been classified from the defining recurrence.  The integers in this range
+for which \(S(n)\) is certified to be an integer are exactly the 41 terms in
+the local OEIS b-file together with the 14 new terms listed in
+Table~\ref{tab:newterms}.  No candidate in the verified range remains
+\texttt{UNRESOLVED}.
+The proof is given in Section~\ref{sec:results}.
+\end{theorem}
+
+\begin{corollary}
+\label{cor:bfile}
+The computation gives a proposed b-file extension through \(a(55)\), with
+\[
+a(55)=671088637.
+\]
+The next value predicted by the Barker recurrence is
+\[
+a(56)=1207959549,
+\]
+which is greater than \(10^9\).  This statement about \(a(56)\) is a
+conjectural-recursion comparison, not a certification beyond \(10^9\).
+\end{corollary}
+
+\section{Definition and OEIS conjectures}
+\label{sec:def}
+
+\begin{definition}
+For \(n\geq 1\), let \(u_k(n)\) be the sequence defined by
+\[
+u_1(n)=1,\qquad u_2(n)=1,\qquad u_3(n)=n,
+\]
+and
+\[
+u_k(n)=\frac{1}{2}\left|2u_{k-1}(n)-u_{k-2}(n)-u_{k-3}(n)\right|
+\quad (k\geq 4).
+\]
+Then \(n\) is a term of A078113 if and only if the infinite series
+\[
+S(n)=\sum_{k\geq 1}u_k(n)
+\]
+converges and is an integer.
+\end{definition}
+
+When \(n\) is fixed, we suppress it from the notation and write \(u_k\) and
+\(S\).  The analogous convention is used for \(w_k\) and \(P_k\) after these
+quantities are introduced in Section~\ref{sec:scaled}.  The computation
+reported below establishes convergence for every candidate it classifies: the
+two-cycle certificate gives an exact geometric tail, while the tail-bound
+certificate gives an explicit finite upper bound for the remaining tail.  No a
+priori theorem asserting convergence for all positive integers \(n\) is claimed
+here.  If neither certificate had fired for a candidate, the recorded status
+would have been \texttt{UNRESOLVED}; no convergence or integrality conclusion
+would then be drawn for that candidate.
+
+The OEIS formula section records Barker's conjectural recurrence
+\[
+a(j)=a(j-1)+2a(j-2)-2a(j-3)
+\quad (j\geq 4),
+\]
+together with the initial values \(a(1)=2\), \(a(2)=6\), \(a(3)=7\), a closed
+form, and a generating function.  The same observed data can be written in the
+parity-split form
+\[
+a(2m-1)=5\cdot 2^{m-1}-3,\qquad
+a(2m)=9\cdot 2^{m-1}-3.
+\]
+Equivalently, for \(j\geq 3\), the verified prefix satisfies
+\[
+a(j)=2a(j-2)+3.
+\]
+McEachen's OEIS comment states the odd-indexed part of this relation for odd
+\(j>2\), with reference to A154117.  Write \(b_{154117}(m)\) for the value of
+A154117 at index \(m\).  With the OEIS offset of A154117, which is 0, the
+odd-indexed A078113 values satisfy \(a(2m-1)=b_{154117}(m)\) for the indices
+covered here; this cross-reference was checked against the local A154117
+b-file described in Section~\ref{sec:conjchecks}.
+
+In this paper these formulas are used only as external consistency checks.
+They are not used to generate candidates, to skip intervals, or to accept a
+candidate as a term.  The production classification is recurrence-based and
+formula-free.
+
+\section{Exact scaled recurrence}
+\label{sec:scaled}
+
+The recurrence produces dyadic rational values because of the repeated
+division by two.  The implementation avoids floating-point arithmetic by
+scaling all values to integers.
+
+Define
+\[
+w_k(n)=2^{k-1}u_k(n).
+\]
+Then
+\[
+w_1=1,\qquad w_2=2,\qquad w_3=4n,
+\]
+and, for \(k\geq 4\),
+\[
+w_k=\left|2w_{k-1}-2w_{k-2}-4w_{k-3}\right|.
+\]
+Also define the scaled partial-sum numerator
+\[
+P_k(n)=2^{k-1}\sum_{i=1}^k u_i(n).
+\]
+It satisfies
+\[
+P_1=1,\qquad P_k=2P_{k-1}+w_k\quad (k\geq 2).
+\]
+
+\begin{proposition}
+\label{prop:scaled}
+For each fixed positive integer \(n\), the integer recurrence for
+\((w_k,P_k)\) is exactly equivalent to the OEIS recurrence for \(u_k\) and
+the partial sums of \(S(n)\).
+\end{proposition}
+
+\begin{proof}
+The identities for \(w_1,w_2,w_3\) follow immediately from
+\(w_k=2^{k-1}u_k\).  For \(k\geq 4\),
+\[
+2^{k-1}u_k
+=2^{k-2}\left|2u_{k-1}-u_{k-2}-u_{k-3}\right|.
+\]
+Substituting \(u_j=w_j/2^{j-1}\) gives
+\[
+w_k=\left|2w_{k-1}-2w_{k-2}-4w_{k-3}\right|.
+\]
+The formula for \(P_k\) is just the common-denominator update
+\[
+2^{k-1}\sum_{i=1}^k u_i
+=2\cdot 2^{k-2}\sum_{i=1}^{k-1}u_i + 2^{k-1}u_k
+=2P_{k-1}+w_k.
+\]
+\end{proof}
+
+\section{Certification method}
+\label{sec:cert}
+
+For a fixed \(n\), the classifier iterates the exact recurrence for at most
+\(K_{\max}\) steps; in the implementation this parameter is named
+\(\texttt{max\_steps}\).  In the production run \(K_{\max}=512\).  The
+possible statuses are:
+\[
+\texttt{HIT},\qquad \texttt{MISS},\qquad \texttt{UNRESOLVED}.
+\]
+A candidate is a \texttt{HIT} only if the two-cycle certificate is reached and
+the resulting exact infinite sum is integral.  A candidate is a \texttt{MISS}
+if either the two-cycle certificate is reached and the resulting exact infinite
+sum is non-integral, or the tail-bound interval certificate excludes every
+integer.  A candidate is \texttt{UNRESOLVED} if neither certificate fires by
+step \(K_{\max}\).
+
+A candidate is never declared a \texttt{MISS} merely because the step limit is
+reached.  Failure to reach a certificate would produce \texttt{UNRESOLVED} and
+a nonzero segment result; no such case occurred in the production campaign.
+At each step the two-cycle condition is checked first; if it does not fire, the
+tail-bound interval test is then evaluated.  This convention fixes the
+certificate step reported in the tables.
+The value \(512\) was chosen as a conservative production limit.  The maximum
+observed certificate step in the accepted production segments was \(233\), as
+shown in Table~\ref{tab:segments}.  No theoretical upper bound of 512 steps is
+claimed: if any candidate had failed to reach either certificate within this
+limit, the segment would have recorded a nonzero \texttt{UNRESOLVED} count and
+would not have been accepted for Theorem~\ref{thm:main}.  The sufficiency of
+\(K_{\max}=512\) is therefore an empirical fact of the recorded finite
+campaign, with a margin of 279 steps over the largest observed certificate
+step.
+
+\subsection{Two-cycle tail certificate}
+\label{sec:twocycle}
+
+For \(k\geq 4\), the first certificate is the exact two-cycle condition
+\[
+w_k=2w_{k-2}.
+\]
+In terms of the original sequence this is \(u_k=u_{k-2}/2\).  Once this
+condition holds, direct substitution in the recurrence gives
+\[
+u_{k+1}=\frac{u_{k-1}}{2},\qquad
+u_{k+2}=\frac{u_k}{2},
+\]
+and the same halving pattern persists indefinitely.  Therefore the future
+tail after step \(k\) has exact sum
+\[
+\sum_{j>k}u_j=u_{k-1}+u_k.
+\]
+Indeed, the displayed identities re-instantiate the same condition two steps
+later, since \(u_{k+2}=u_k/2\); induction then gives the full halving
+two-cycle.  In the first step the argument of the absolute value simplifies to
+\(-u_{k-1}\); in the second, using \(u_k=u_{k-2}/2\), it simplifies to
+\(-u_{k-2}/2=-u_k\).  Thus the same sign pattern reappears at offsets
+\(k+2,k+4,\ldots\).
+
+The infinite sum is then an integer if and only if
+\[
+P_k+2w_{k-1}+w_k \equiv 0 \pmod {2^{k-1}}.
+\]
+If the congruence holds, the candidate is a \texttt{HIT}; if it fails, the
+candidate is a \texttt{MISS}.  This test is exact and uses no numerical
+approximation.
+
+\subsection{Tail-bound MISS certificate}
+\label{sec:tailbound}
+
+Some non-candidates do not reach the exact two-cycle certificate quickly.
+The second certificate is a conservative tail bound.  Let
+\[
+T_k=\sum_{j>k}u_j
+\]
+be the remaining tail after step \(k\).  The project proof artifact verifies
+the bound
+\[
+T_k \leq 10\bigl(u_{k-2}+u_{k-1}+u_k\bigr)
+\]
+for every recurrence state reached after step \(k\).
+All recurrence values are nonnegative by construction, because each new value
+is defined by an absolute value.
+
+The verification is finite.  Write a state as
+\[
+x=(x_1,x_2,x_3)=(u_{k-2},u_{k-1},u_k),\qquad
+V(x)=x_1+x_2+x_3.
+\]
+For a fixed choice of signs
+\(\varepsilon=(\varepsilon_1,\ldots,\varepsilon_6)\in\{+1,-1\}^6\), the next
+six recurrence values are linear functions of \(x\) on the cone where the
+corresponding six expressions inside the absolute values have those signs.
+The cone is cut out by the nonnegativity constraints on \(x_1,x_2,x_3\) and by
+the six sign constraints
+\[
+\varepsilon_i\bigl(2z_{i-1}-z_{i-2}-z_{i-3}\bigr)\geq 0,
+\]
+where \(z_{-2}=x_1\), \(z_{-1}=x_2\), \(z_0=x_3\), and \(z_i\) denotes the
+\(i\)-th new term generated on that branch.  The negative indices are only a
+relative indexing convention: \(z_1,\ldots,z_6\) are the six new terms
+generated from the current state \((z_{-2},z_{-1},z_0)\).  On this branch,
+\[
+z_i=\frac{\varepsilon_i}{2}
+\bigl(2z_{i-1}-z_{i-2}-z_{i-3}\bigr)
+\quad (1\leq i\leq 6),
+\]
+so the six new terms are linear functions of the starting state \(x\).  Every
+concrete nonnegative state determines at least one of the 64 sign choices,
+with boundary states lying on more than one cone when an expression inside an
+absolute value is zero.  A branch is feasible when these linear constraints
+define a nontrivial cone, meaning a cone containing a nonzero vector.
+
+For each feasible branch, set
+\[
+B_\varepsilon(x)=z_1+\cdots+z_6,\qquad
+F_\varepsilon(x)=(z_4,z_5,z_6).
+\]
+Thus \(B_\varepsilon(x)\) is the sum of the six new terms and
+\(F_\varepsilon(x)\) is the recurrence state after six steps.  The verifier
+checks the linear inequality
+\[
+B_\varepsilon(x)+10V(F_\varepsilon(x))\leq 10V(x)
+\]
+on the whole branch cone.  Since this is a linear inequality on a
+three-dimensional polyhedral cone, it is enough to test it on the cone's
+extreme rays.  The local verifier enumerates all \(2^6=64\) sign choices,
+keeps the 37 nontrivial feasible cones, and enumerates their extreme rays
+exactly over rational arithmetic.  It reports
+\[
+\texttt{six\_step\_tail\_bound=OK,\ block\_steps=6,\ constant=10,\ branches=37,\ extreme\_rays=134}.
+\]
+The block length \(6\) and the constant \(10\) are part of this finite
+certificate; no optimality, minimality, or a priori theoretical guarantee is
+claimed for either value.  They were selected because the rational verifier
+proves the displayed six-step inequality for all feasible sign branches with
+these parameters.  In the public package, the verifier script is the audit trail
+for the 37-cone and 134-ray enumeration; the enumeration is not used as an
+assumption by the C runner.  Iterating the six-step inequality gives an
+explicit telescoping estimate.  The first
+inequality applies to the initial state \(x_0=(u_{k-2},u_{k-1},u_k)\) by the
+same exhaustive branch check.  If \(x_i\) is the state at the start of the
+\(i\)-th future block and \(B_i\) is the sum of the six terms generated in that
+block, then
+\[
+\sum_{i=0}^{m-1} B_i + 10V(x_m) \leq 10V(x_0)
+\]
+for every \(m\geq 1\).  Since \(V(x_m)\geq 0\), the partial sums of all future
+blocks are bounded by \(10V(x_0)\), and letting \(m\) increase gives the
+displayed tail bound.  The verifier is \path{src/a078113_tail_bound.py};
+with Python 3.12.3 it returns the \texttt{OK} line displayed above.  The
+tail-bound development report in \path{validation/}
+records the same proof-artifact output and the small-range cross-checks used
+when this certificate was introduced.
+
+In scaled integer form the upper endpoint for the full sum is
+\[
+\frac{P_k+10(4w_{k-2}+2w_{k-1}+w_k)}{2^{k-1}}.
+\]
+Indeed
+\[
+u_{k-2}+u_{k-1}+u_k
+=\frac{4w_{k-2}+2w_{k-1}+w_k}{2^{k-1}}.
+\]
+If the closed interval between the exact partial sum
+\[
+\frac{P_k}{2^{k-1}}
+\]
+and this upper endpoint contains no integer, then \(S(n)\) cannot be an
+integer and the candidate is certified \texttt{MISS}.  The implemented test is
+the exact integer inequality
+\[
+\left\lfloor
+\frac{P_k+10(4w_{k-2}+2w_{k-1}+w_k)}{2^{k-1}}
+\right\rfloor
+<
+\left\lceil \frac{P_k}{2^{k-1}}\right\rceil .
+\]
+
+\section{Certification dichotomy for A078113}
+\label{sec:specific}
+
+The notable feature of A078113 is not the size of the searched interval by
+itself.  The sequence is defined by an infinite sum attached to a nonlinear
+absolute-value recurrence, so an exhaustive finite search requires a
+certificate that turns the infinite tail into a finite exact decision.
+
+Every \texttt{HIT}, and some \texttt{MISS} classifications, are certified by
+the exact two-cycle closure.  The remaining \texttt{MISS} classifications are
+certified by the tail-bound interval test, which gives an interval containing
+the full infinite sum and then proves that this interval contains no integer.
+This is why the computation can scan every integer up to \(10^9\) directly
+from the definition without assuming Barker's recurrence or the parity-split
+closed form.
+
+\section{Implementation and reproducibility}
+\label{sec:impl}
+
+The production artifact is the monolithic C17 runner~\cite{isoC17}
+\[
+\texttt{src/A078113.c}
+\]
+built by
+\[
+\texttt{src/Makefile}.
+\]
+The runner uses GMP integer arithmetic~\cite{gmp} for the recurrence, accumulator,
+divisibility tests, and tail-bound interval arithmetic.  The command interface
+supports single-candidate classification, interval scans, and durable
+segmented runs.  A production segment has the form
+\[
+\texttt{segment start end max\_steps output\_dir --force}.
+\]
+
+For each segment the runner writes:
+\begin{itemize}
+\item a TSV file containing the certified hits in the segment;
+\item a JSON summary containing the interval, backend, runner identity, and
+      hit/miss/unresolved counts.  The same file records the maximum observed
+      step count, maximum observed bit width, wall time, and SHA-256 checksum
+      of the hit file;
+\item a completed-segment TSV manifest.
+\end{itemize}
+
+The segment writer uses temporary files, flush and fsync operations, atomic
+renames, and directory fsync operations~\cite{posix2017}.  The documented operating constraint
+is one writer per output directory.  A segment is accepted for the theorem only
+when its recorded \texttt{UNRESOLVED} count is zero.
+These durability measures are operational safeguards; the mathematical
+classification of a segment is determined by the final JSON summary, the hit
+file checksum recorded there, and the zero \texttt{UNRESOLVED} count.
+
+The runner is single-threaded internally.  The production campaign was executed
+as independent segment commands, with one writer per output directory; the
+paper does not rely on shared-memory parallelism or on concurrent writes to a
+single manifest.  The wall times reported below are segment wall times whose
+unrounded values are summed; they are not a claim about elapsed time under a
+particular concurrent scheduler.
+
+The GMP backend is necessary for the certified range, not merely convenient:
+the production telemetry records maximum observed bit width \(263\), well
+beyond fixed 128-bit integer capacity.
+
+The local production environment recorded for this run was an AMD Ryzen 9
+7940HS system with 8 cores and 16 hardware threads, 64 GB of RAM, Linux
+6.14.0 on Linux Mint 22.3, GCC 13.3.0, and GMP 6.3.0.  Linux Mint 22.3 is an
+Ubuntu 24.04 based distribution.  The production Makefile
+used
+\[
+\texttt{-std=c17 -O3 -flto -funroll-loops -fomit-frame-pointer}
+\]
+together with \(\texttt{-march=native -mtune=native}\) and the warning matrix
+\[
+\texttt{-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wdouble-promotion -Wformat=2}.
+\]
+On the production CPU this is a target-local optimized build; the same runner
+was also validated with the Makefile variables \(\texttt{ARCH=znver4}\) and
+\(\texttt{TUNE=znver4}\).  Correctness is not intended to depend on the
+machine-specific optimization flags.
+
+\section{Validation and certification boundary}
+\label{sec:validation}
+
+Before the \(10^9\) campaign, the GMP backend reproduced the full local b-file
+range:
+\[
+\texttt{scan\_1\_5242877: HIT=41, MISS=5242836, UNRESOLVED=0}.
+\]
+It also passed the runner self-test, which checks the 17 hits in \(1\leq n\leq
+2000\), four post-b-file hits
+\[
+9437181,\ 10485757,\ 18874365,\ 20971517,
+\]
+and the tail-bound MISS cases
+\[
+3,\ 5,\ 9,\ 11,\ 12,\ 18,\ 19.
+\]
+These seven values are fixed low-range regression probes chosen to exercise the
+\texttt{METHOD\_TAIL\_BOUND} path.
+The
+tail-bound certificate described in Section~\ref{sec:tailbound} was verified
+by the local proof artifact mentioned there, which returned the recorded
+\texttt{OK} line.
+Thus the known-range check was a full interval scan of
+\([1,5242877]\), not only a replay of the listed hits.
+
+The code-review loop for the production runner converged to production readiness under
+the standing constraints of a single writer per output directory, filesystem
+support for directory fsync, and acceptance only of segments with
+\texttt{UNRESOLVED=0}.  The review artifacts also checked the scaled
+recurrence, the two-cycle certificate, the exact interval logic of the tail
+bound, GMP memory lifecycle, CLI boundary cases, sanitizer behavior, and
+high-range unsigned input behavior; no open correctness defect was retained in
+the production runner used for the campaign.  In particular, the review records include
+AddressSanitizer/UndefinedBehaviorSanitizer runs with no reported findings,
+target-specific regression testing, and an unsigned-boundary scan near
+\(2^{64}\).  The local production filesystem for the recorded campaign was
+\texttt{ext4}.
+
+This validation does not amount to a second independent exhaustive scan of all
+non-hits up to \(10^9\).  The negative part of Theorem~\ref{thm:main} rests on
+the validated production kernel and the recorded segment manifests.  The
+independent and auxiliary checks certify the recurrence transformation, the
+tail-bound proof artifact, known-term replay, representative probes, and the
+reported positive values; they do not duplicate the full billion-candidate
+campaign.
+
+\section{Results}
+\label{sec:results}
+
+The post-b-file production campaign covered the inclusive interval
+\[
+5242878 \leq n \leq 1000000000.
+\]
+The interval contains
+\[
+1000000000-5242878+1=994757123
+\]
+candidates.  The seven recorded production segments are summarized in
+Table~\ref{tab:segments}.  Their recorded wall times sum to
+\[
+6787.223307\ \text{seconds},
+\]
+approximately 1 h 53 min.  The segment times displayed in the table are
+rounded to three decimal places; the total above is the sum of the unrounded
+values recorded in the segment summaries.  The first six post-b-file segments
+were \(10^8\)-candidate blocks and the last segment is the remaining suffix to
+\(10^9\).  The particular breakpoints are not mathematical: any consecutive
+partition of \([5242878,10^9]\) whose accepted segment manifests have zero
+\texttt{UNRESOLVED} candidates would give the same certified set.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+Seg. & Range & HIT & MISS & Unres. & max step & max bits & wall (s) \\
+\midrule
+001 & \(5242878\ldots105242877\) & 8 & 99999992 & 0 & 210 & 237 & 636.168 \\
+002 & \(105242878\ldots205242877\) & 2 & 99999998 & 0 & 208 & 237 & 669.250 \\
+003 & \(205242878\ldots305242877\) & 1 & 99999999 & 0 & 225 & 255 & 678.292 \\
+004 & \(305242878\ldots405242877\) & 1 & 99999999 & 0 & 217 & 247 & 657.402 \\
+005 & \(405242878\ldots505242877\) & 0 & 100000000 & 0 & 233 & 263 & 709.558 \\
+006 & \(505242878\ldots605242877\) & 1 & 99999999 & 0 & 227 & 258 & 669.441 \\
+007 & \(605242878\ldots1000000000\) & 1 & 394757122 & 0 & 230 & 261 & 2767.111 \\
+\midrule
+Total & \(5242878\ldots1000000000\) & 14 & 994757109 & 0 & 233 & 263 & 6787.223 \\
+\bottomrule
+\end{tabular}
+\caption{Production segments above the local OEIS b-file endpoint.  All
+segments used the GMP backend and \(K_{\max}=512\).  The wall-time column is
+rounded to three decimals; the total is computed from the unrounded records,
+whose sum is \(6787.223307\) seconds.
+The ``max bits'' column is the maximum bit width over the tracked GMP
+operands, including the recurrence values and the scaled partial-sum
+accumulator \(P_k\).}
+\label{tab:segments}
+\end{table}
+
+The 14 certified terms above the OEIS b-file are shown in
+Table~\ref{tab:newterms}.  The final two columns record the certificate step
+and the maximum bit width reported by the runner for that classification.  This
+is the maximum over the tracked GMP operands, including the recurrence values
+and the scaled partial-sum accumulator \(P_k\), not only over a single
+recurrence value.
+
+\begin{table}[ht]
+\centering
+\begin{tabular}{rrrr}
+\toprule
+\(j\) & \(a(j)\) & steps & max bits \\
+\midrule
+42 & 9437181 & 47 & 72 \\
+43 & 10485757 & 49 & 74 \\
+44 & 18874365 & 49 & 75 \\
+45 & 20971517 & 51 & 77 \\
+46 & 37748733 & 51 & 78 \\
+47 & 41943037 & 53 & 80 \\
+48 & 75497469 & 53 & 81 \\
+49 & 83886077 & 55 & 83 \\
+50 & 150994941 & 55 & 84 \\
+51 & 167772157 & 57 & 86 \\
+52 & 301989885 & 57 & 87 \\
+53 & 335544317 & 59 & 89 \\
+54 & 603979773 & 59 & 90 \\
+55 & 671088637 & 61 & 92 \\
+\bottomrule
+\end{tabular}
+\caption{New certified terms above the local OEIS b-file.  The ``steps''
+column is the certificate step \(k\), under the two-cycle-first checking
+order described in Section~\ref{sec:cert}.}
+\label{tab:newterms}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}]
+The local b-file contains 41 terms and ends at \(a(41)=5242877\).  The GMP
+known-range validation reproduced exactly those 41 hits and no others in
+\([1,5242877]\).
+
+The production campaign then partitioned the remaining interval
+\([5242878,10^9]\) into the seven inclusive segments shown in
+Table~\ref{tab:segments}.  The segment ranges are consecutive and disjoint,
+and their union is exactly \([5242878,10^9]\).  The segment counts sum to
+14 hits, 994757109 misses, and 0 unresolved candidates, over 994757123
+candidates.  The boundary check is explicit: the first segment begins at
+5242878, each subsequent segment begins one integer after the previous segment
+ends, and the last segment ends at \(10^9\).
+
+For each candidate, the runner evaluated the scaled recurrence of
+Proposition~\ref{prop:scaled}.  A candidate could be accepted only by the
+two-cycle integrality test of Section~\ref{sec:twocycle}.  A candidate could
+be rejected only by the non-integral two-cycle result or by the tail-bound
+integer-exclusion test of Section~\ref{sec:tailbound}.  By the status
+definitions in Section~\ref{sec:cert}, these are the only accepting or
+rejecting certificate pathways; otherwise the status would be
+\texttt{UNRESOLVED}.  Since the b-file
+validation covers the interval up to 5242877 and the accepted production
+segments cover the remaining interval through \(10^9\), the certified hit set
+through \(10^9\) is exactly the 41 b-file values plus the 14 values in
+Table~\ref{tab:newterms}.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:bfile}]
+Table~\ref{tab:newterms} assigns the 14 new certified values to indices
+42 through 55 after the 41 source b-file terms.  Hence the proposed b-file
+extension through the verified range has 55 terms and ends at
+\(a(55)=671088637\).  Applying the Barker recurrence to the verified values
+\(a(53),a(54),a(55)\) gives
+\[
+a(56)=a(55)+2a(54)-2a(53)
+=671088637+2\cdot603979773-2\cdot335544317
+=1207959549,
+\]
+which is greater than \(10^9\).  This calculation is only a comparison with
+the conjectural recurrence; it is not a certification of \(a(56)\).
+\end{proof}
+
+\section{Conjectural consistency checks}
+\label{sec:conjchecks}
+
+The newly certified terms agree with the OEIS conjectures over the verified
+range.  For every newly certified index where Barker's recurrence applies,
+\[
+a(j)=a(j-1)+2a(j-2)-2a(j-3)
+\]
+holds.  The same 55-term prefix also satisfies the parity-split formulas
+\[
+a(2m-1)=5\cdot 2^{m-1}-3,\qquad
+a(2m)=9\cdot 2^{m-1}-3
+\]
+for all indices covered by the verified range.  In particular, the final
+certified term is
+\[
+a(55)=5\cdot 2^{27}-3=671088637.
+\]
+These checks are useful evidence that the computation continues the previously
+observed pattern.  They are deliberately kept outside the proof of
+Theorem~\ref{thm:main}, because the production search did not assume them.
+
+The A154117 cross-reference in McEachen's OEIS comment was also checked
+directly from the local file \(\texttt{data/b154117.txt}\).  This file contains
+1001 rows indexed from 0 to 1000; the index 0 value \(b(0)=1\) has no
+corresponding odd-indexed A078113 term, so the comparison begins at \(m=1\).
+The downloaded local b-file agrees, row by row, with the expansion of
+\[
+\frac{1-x+3x^2}{(1-x)(1-2x)},
+\]
+equivalently \(b(0)=1\) and \(b(m)=5\cdot 2^{m-1}-3\) for \(m\geq 1\).  The
+comparison was performed elementwise between the local b-file values and the
+integer values obtained from this closed form.  Using
+the OEIS offset of A154117, the certified odd-indexed values of A078113 satisfy
+\[
+a(2m-1)=b_{\mathrm{154117}}(m)
+\quad (1\leq m\leq 28).
+\]
+Thus the McEachen relation \(a(j)=2a(j-2)+3\) for odd \(j>2\) is confirmed by
+the present data for all odd \(j\) with \(3\leq j\leq 55\).  This is a finite
+cross-check of the certified prefix, not a proof of the infinite
+cross-reference.  The detailed zero-mismatch report is recorded in
+\path{validation/a154117_crosscheck.md}.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The computation reported here gives an exact finite verification of A078113
+for every integer \(1\leq n\leq 10^9\).  It extends the locally recorded
+41-term OEIS b-file by 14 certified terms, ending with
+\[
+a(55)=671088637.
+\]
+The next value predicted by the observed Barker recurrence is
+\[
+1207959549,
+\]
+which lies beyond the searched interval.
+
+The significance of the result is the certification boundary: the search did
+not use the conjectured recurrence or closed form to generate the hit list.
+Every candidate in the interval was classified from the defining
+absolute-value recurrence using exact integer arithmetic and finite
+certificates for the infinite tail.  The result therefore strengthens the
+finite computational evidence for the Barker and McEachen conjectures, while
+leaving the infinite mathematical problem open.
+
+\section*{Data availability}
+
+The project package contains the code, OEIS snapshot, b-file material,
+tail-bound proof artifact, production segment TSV/JSON files,
+completed-segment manifests, validation summaries, and review reports.  The
+project repository listed in the References~\cite{cortiA078113Package2026} is
+the canonical GitHub location for these materials; the Zenodo DOI remains to be
+inserted after archive publication.  The principal reproducibility artifacts
+are:
+\begin{itemize}
+\item the C17 source and Makefile;
+\item \path{data/b078113.txt}, the local proposed 55-row b-file extension;
+\item the production segment manifest and selected validation summaries;
+\item the cumulative \(10^9\) campaign summary in \path{validation/campaign_summary.md};
+\item the tail-bound verifier \path{src/a078113_tail_bound.py};
+\item the tail-bound report in \path{validation/tail_bound_report.md};
+\item the validation and review reports.
+\end{itemize}
+The 41-term OEIS source snapshot used as input to
+the known-range validation is reproduced in the Introduction and ends at
+\(a(41)=5242877\); the current local \path{data/b078113.txt} is the
+proposed extended b-file through \(a(55)\).  The local file
+\path{data/b154117.txt} and the report
+\path{validation/a154117_crosscheck.md} were used only for
+the A154117 cross-reference check in Section~\ref{sec:conjchecks}; they were
+not inputs to the production classification.  The live OEIS synchronization
+check is recorded in
+\path{validation/live_oeis_check_2026-06-12.md}.
+No additional dataset is needed to reproduce the finite verification.  A live
+OEIS check performed on 2026-06-12 found that A078113 still listed exactly the
+41 source terms ending at \(5242877\), with Barker's and McEachen's conjectural
+comments unchanged; the live A154117 entry also matched the offset, generating
+function, formula, and provenance used here.  The only remaining bibliographic
+placeholder is the Zenodo DOI in the References.
+
+\section*{AI use disclosure}
+
+This work used large language models as research assistants during the A078113
+workflow.  DeepSeek and a system identified as Gemini in the project materials
+were used during the early feasibility and confirmation stages.  An OpenAI
+Codex system in the working environment was used for computational-strategy
+development, implementation support, code-review triage, production-result
+packaging, and drafting of this manuscript.  Additional LLM systems identified in the project
+review files as Claude, DeepSeek, Gemini, Grok, Kimi, Qwen, and Z.ai were used
+as non-author reviewers of successive code and manuscript artifacts.
+This disclosure identifies the tools by system name and role, following the
+available local review records.
+
+Mathematical analysis.  The scaled dyadic recurrence and the two-cycle tail
+certificate are elementary derivations from the OEIS definition; AI assistance
+was used to explore, document, and review these derivations.  The tail-bound
+strategy and its proof artifact were developed in the same AI-assisted
+workflow, then checked through the exact rational verifier and against the
+final implementation before inclusion.  The identities used in this paper are
+stated explicitly and were checked by the author against the computational
+artifacts.
+
+Algorithm and code.  The production C17 runner and Makefile were produced
+through an AI-assisted development and review loop.  The correctness claims in
+this paper do not rest on that provenance.  They rest on exact arithmetic,
+known-term replay, the tail-bound proof artifact, the production manifests and
+checksums, sanitizer and regression checks, and the peer-review records
+described above.  No independent human expert review is claimed for this draft;
+the present manuscript is prepared for further review.
+
+Manuscript.  This manuscript was drafted with AI assistance and revised by the
+author.  Every quantitative claim included here was checked against the local
+computational artifacts: the OEIS snapshot, b-file, source code, segment JSON
+summaries, hit TSV files, cumulative campaign report, validation reports, and
+review assessments.
+
+The author takes full scientific responsibility for the mathematical
+statements, algorithm, implementation, numerical results, validation
+boundaries, and conclusions of this paper.
+
+\begin{thebibliography}{99}
+\sloppy
+\raggedright
+
+\bibitem{oeisA078113}
+OEIS Foundation Inc.,
+\emph{Sequence A078113: Let \(u(1)=u(2)=1, u(3)=n\),
+\(u(k)=(1/2)|2u(k-1)-u(k-2)-u(k-3)|\); sequence gives values of \(n\)
+such that \(\sum_{k\geq 1}u(k)\) is an integer},
+The On-Line Encyclopedia of Integer Sequences,
+\url{https://oeis.org/A078113}.
+Sequence created by B. Cloitre, Dec. 04, 2002; terms \(a(11)\)--\(a(33)\)
+and conjectural recurrence/closed form by C. Barker, Aug. 14, 2013; terms
+\(a(34)\)--\(a(41)\) and odd-index conjecture by B. McEachen,
+Jun. 21, 2025.  Local project snapshot used as source material,
+2026-06-12; live entry checked 2026-06-12, still listing 41 terms ending at
+\(5242877\).  Accessed 2026-06-12.
+
+\bibitem{oeisA154117}
+OEIS Foundation Inc.,
+\emph{Sequence A154117: Expansion of
+\((1-x+3x^2)/((1-x)(1-2x))\)},
+The On-Line Encyclopedia of Integer Sequences,
+\url{https://oeis.org/A154117}.
+Sequence created by V. J. S. Orlovsky, Dec. 15, 2008; \(a(0)\) added and
+formula \(a(n)=5\cdot 2^{n-1}-3\) for \(n\geq 1\) recorded by P. Deléham,
+Jan. 05, 2009.  Live entry checked 2026-06-12.  Accessed 2026-06-12.
+
+\bibitem{everestRecurrenceSequences}
+G. Everest, A. van der Poorten, I. Shparlinski, and T. Ward,
+\emph{Recurrence Sequences},
+Mathematical Surveys and Monographs, vol. 104, American Mathematical Society,
+Providence, RI, 2003.
+
+\bibitem{cohenComputationalAlgebraicNT}
+H. Cohen,
+\emph{A Course in Computational Algebraic Number Theory},
+Graduate Texts in Mathematics, vol. 138, Springer, Berlin, 1993.
+
+\bibitem{gmp}
+T. Granlund and the GMP development team,
+\emph{GNU MP: The GNU Multiple Precision Arithmetic Library}, release 6.3.0,
+\url{https://gmplib.org/}.  Release used in the local production environment:
+6.3.0.
+
+\bibitem{isoC17}
+International Organization for Standardization,
+\emph{ISO/IEC 9899:2018, Information technology -- Programming languages -- C},
+International Organization for Standardization, Geneva, 2018.
+
+\bibitem{posix2017}
+IEEE and The Open Group,
+\emph{The Open Group Base Specifications Issue 7, 2018 edition; IEEE Std
+1003.1-2017},
+2018.  Available at
+\url{https://pubs.opengroup.org/onlinepubs/9699919799/}.
+
+\bibitem{cortiA078113Package2026}
+C. Corti,
+\emph{A078113: Exact formula-free verification of OEIS sequence A078113 up
+to \(10^9\)},
+GitHub repository and Zenodo archive, 2026.
+\url{https://github.com/carcorti/A078113}.
+Zenodo DOI placeholder: \texttt{10.5281/zenodo.xxxxxxxx}, to be replaced
+after archive publication.
+
+\end{thebibliography}
+
+\end{document}

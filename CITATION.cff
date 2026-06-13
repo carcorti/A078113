@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this A078113 verification package, please cite it using the metadata below."
+title: "Exact Formula-Free Verification of OEIS A078113 to 10^9"
+authors:
+  - family-names: Corti
+    given-names: Carlo
+repository-code: "https://github.com/carcorti/A078113"
+url: "https://github.com/carcorti/A078113"
+version: "1.0.0"
+date-released: 2026-06-13
+license: MIT
+keywords:
+  - OEIS
+  - A078113
+  - computational number theory
+  - exact computation
+  - recurrence
+  - GMP
+
+# Zenodo DOI placeholder: 10.5281/zenodo.xxxxxxxx
+# Replace the placeholder with the real Zenodo DOI after the first GitHub release
+# has been archived by Zenodo. Do not uncomment or promote this value to a DOI
+# field until the actual DOI is available.

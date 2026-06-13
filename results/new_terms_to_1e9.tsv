@@ -1,0 +1,18 @@
+# OEIS A078113 terms certified above the local OEIS b-file snapshot.
+# Columns: index, value, certificate_method, certificate_step, max_bits.
+index	value	certificate_method	certificate_step	max_bits
+42	9437181	two_cycle	47	72
+43	10485757	two_cycle	49	74
+44	18874365	two_cycle	49	75
+45	20971517	two_cycle	51	77
+46	37748733	two_cycle	51	78
+47	41943037	two_cycle	53	80
+48	75497469	two_cycle	53	81
+49	83886077	two_cycle	55	83
+50	150994941	two_cycle	55	84
+51	167772157	two_cycle	57	86
+52	301989885	two_cycle	57	87
+53	335544317	two_cycle	59	89
+54	603979773	two_cycle	59	90
+55	671088637	two_cycle	61	92
+
