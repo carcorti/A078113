@@ -88,11 +88,11 @@ validation/
 
 paper/
   A078113.tex               accompanying paper source
-  paper_notes.md            paper-related notes
+  A078113.pdf               compiled paper
 ```
 
-If `paper/A078113.pdf` is added before publication, it should be kept under the
-same stable public filename.
+The package includes both the manuscript source and the compiled PDF under
+stable public filenames.
 
 ## Build
 
@@ -235,6 +235,12 @@ The accompanying paper source is:
 paper/A078113.tex
 ```
 
+The compiled paper is:
+
+```text
+paper/A078113.pdf
+```
+
 The paper documents the computational method, certification criteria,
 validation strategy, and certified extension of OEIS A078113 through `10^9`.
 
@@ -248,12 +254,14 @@ See `LICENSE`.
 
 Please cite this repository using `CITATION.cff`.
 
-`CITATION.cff` currently contains a commented Zenodo DOI placeholder:
+The archived package DOI is:
 
 ```text
-10.5281/zenodo.xxxxxxxx
+10.5281/zenodo.20677965
 ```
 
-Replace this placeholder with the real Zenodo DOI only after Zenodo has archived
-the first GitHub release. Then update `README.md`, `CITATION.cff`, and the paper
-if appropriate.
+Canonical DOI URL:
+
+```text
+https://doi.org/10.5281/zenodo.20677965
+```

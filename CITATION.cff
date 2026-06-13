@@ -6,6 +6,7 @@ authors:
     given-names: Carlo
 repository-code: "https://github.com/carcorti/A078113"
 url: "https://github.com/carcorti/A078113"
+doi: "10.5281/zenodo.20677965"
 version: "1.0.0"
 date-released: 2026-06-13
 license: MIT
@@ -16,8 +17,3 @@ keywords:
   - exact computation
   - recurrence
   - GMP
-
-# Zenodo DOI placeholder: 10.5281/zenodo.xxxxxxxx
-# Replace the placeholder with the real Zenodo DOI after the first GitHub release
-# has been archived by Zenodo. Do not uncomment or promote this value to a DOI
-# field until the actual DOI is available.
